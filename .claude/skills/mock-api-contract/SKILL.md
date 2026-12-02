@@ -12,7 +12,7 @@ The frontend is built against a **mock backend** (Nitro routes under `server/api
 1. **Stable interface.** Every endpoint's URL shape, query params, response envelope, and TypeScript type are fixed here. Changing a shape is a contract change that must update the types and every consumer together.
 2. **Types are the source of truth.** All response shapes live in `app/types/api.ts`. Mock generators and query composables both import from there — no ad-hoc inline shapes.
 3. **Realistic data.** Mocks return believable multi-market e-commerce data (markets: `US`, `JP`, `TW`, `DE`) with a deliberate anomaly in JP this week, so the alert → AI-explanation story is coherent.
-4. **Visible latency.** Every mock endpoint delays 200–500ms so loading skeletons actually render and are testable.
+4. **Visible latency.** Every mock endpoint delays 100–250ms so loading skeletons actually render and are testable.
 
 ## Response envelope
 
@@ -231,7 +231,7 @@ The hero flow — request/response types, links, history and the canned example:
 - Put deterministic-ish generators in `server/utils/mock/` seeded so data is stable within a session but varied across markets; bake in the JP weekly anomaly explicitly.
 - The Dashboard's story holds on any date: `TODAY_VS_YESTERDAY` in `server/utils/mock/markets.ts` sets each market's day-over-day movement, which gives the KPI cards revenue, orders and active users up and conversion down. Alerts and the AI summary compute any figure they quote from the same data rather than hardcoding it.
 - Respect all query params in the mock (pagination, sort, filters) so the UI's controls are genuinely exercised, not decorative.
-- Add the 200–500ms delay in a shared helper so it's consistent and easy to remove for tests.
+- Add the 100–250ms delay in a shared helper so it's consistent and easy to remove for tests.
 - Keep one endpoint capable of returning an `ApiError` (e.g. a failed sync row / retry) to exercise the error + i18n path end to end, inline and in a Toast.
 
 ## Checklist before an API-touching task is done
