@@ -2,12 +2,12 @@ import type { ApiListResponse, ApiResponse, ResponseMeta } from '../../../app/ty
 import { seededRange } from './seed'
 
 /**
- * Artificial latency (200–500ms) so loading skeletons genuinely render and are testable.
+ * Artificial latency (100–250ms) so loading skeletons genuinely render and are testable.
  * Centralised here so it's consistent across endpoints and trivial to disable in tests.
  */
 export async function mockLatency(key = 'default'): Promise<void> {
   if (process.env.MOCK_NO_LATENCY === '1') return
-  const ms = seededRange(`lat:${key}:${Date.now() >> 12}`, 200, 500)
+  const ms = seededRange(`lat:${key}:${Date.now() >> 12}`, 100, 250)
   await new Promise((resolve) => setTimeout(resolve, ms))
 }
 
