@@ -70,6 +70,6 @@ These are reconstructed, not recovered from the original decision.
 `spec.md` §4 (Settings → Appearance) lists `Light` / `Dark` / `System`. `useTheme` supports only
 `light` and `dark`. The server cannot know a *System* preference from a cookie alone, and
 following `prefers-color-scheme` before paint is exactly what the module's inline script does.
-**Revisit this decision when *System* is built.** Re-enabling the module with
+**Revisit this decision when *System* is built** (#170). Re-enabling the module with
 `storage: 'cookie'`, and dropping the transition patch along with `useTheme`'s class handling,
 may then be cheaper than reproducing the script by hand.
