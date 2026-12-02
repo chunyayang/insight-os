@@ -73,6 +73,7 @@ Rules:
 
 - Single source of truth: `.dark` class on `<html>`, managed by `useTheme()`.
 - Persist the choice in a **cookie** (via `useCookie`), not localStorage — cookies are readable during SSR, which prevents the light-flash on first paint.
+- `colorMode: false` also drops the `disableTransition` that Nuxt UI sets on `@nuxtjs/color-mode`, so `useTheme().setTheme()` turns transitions off for the swap itself. Without it, Nuxt UI's inputs and buttons ease into the new theme behind the page. Change theme only through `setTheme()`/`toggle()`. Rationale, and when to revisit: [`.claude/doc/theme-ownership.md`](../../doc/theme-ownership.md).
 - Charts must react to theme changes (see Charts section).
 
 ## State management: Pinia vs Vue Query
