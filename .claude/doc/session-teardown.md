@@ -63,5 +63,6 @@ records for adding the user: old entries stay in memory, and every key factory h
   behind a skeleton. That is accepted for a demo control.
 - When the backend scopes data by role, `switchRole` must get a re-issued token and write it with
   `signIn` before the reset. A reset before that would refetch with the old role's token.
-- Page memory (#69) and the AI conversation add their `clearNuxtState` calls to `switchRole`.
+- Page memory (#69) and the AI conversation are Pinia stores ([filter-memory-in-pinia.md](filter-memory-in-pinia.md));
+  `switchRole` calls each one's `reset()` action.
   Sign-out needs nothing more.
