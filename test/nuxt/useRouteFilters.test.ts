@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, type Component } from 'vue'
 import { mockNuxtImport, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { createError } from 'h3'
 import { useQueryClient } from '@tanstack/vue-query'
+import DataTable from '../../app/components/common/DataTable.vue'
 import CustomerList from '../../app/components/customers/CustomerList.vue'
 import { useAuth } from '../../app/composables/useAuth'
 import { useRouteFilters } from '../../app/composables/useRouteFilters'
@@ -23,11 +25,15 @@ mockNuxtImport(navigateTo, (original) => (...args: Parameters<typeof original>) 
 })
 
 const requests: Record<string, string>[] = []
+/** A page the endpoint answers with a server error. */
+let failingPage: string | undefined
 registerEndpoint('/api/customers', (event: { path: string }) => {
-  requests.push(Object.fromEntries(new URL(event.path, 'http://x').searchParams))
+  const params = Object.fromEntries(new URL(event.path, 'http://x').searchParams)
+  requests.push(params)
+  if (params.page === failingPage) throw createError({ statusCode: 500 })
   return {
     data: [],
-    pagination: { page: 1, pageSize: 20, total: 0 },
+    pagination: { page: Number(params.page), pageSize: 20, total: 0, totalPages: 0 },
   } as unknown as ApiListResponse<Customer>
 })
 
@@ -151,10 +157,12 @@ describe('the Customer List on the registry', () => {
     })
     seedUserSettings({ defaultMarket: 'All' }, USER_ID)
     seedOrgSettings({ presentationCurrency: 'USD' })
+    navigations.length = 0
     requests.length = 0
   })
 
   afterEach(async () => {
+    failingPage = undefined
     unmount()
     await auth?.switchRole('analyst')
     useAuthStore().signOut()
@@ -220,6 +228,28 @@ describe('the Customer List on the registry', () => {
 
     await vi.waitFor(() => expect(currentQuery()).toEqual({ market: 'All', q: 'tea' }))
     await vi.waitFor(() => expect(requests.at(-1)).toMatchObject({ q: 'tea' }))
+  })
+
+  it('goes back from a failed page change with replace, adding no history entry of its own', async () => {
+    // Retries would only delay the failure this test is about.
+    withNuxtContext(() => useQueryClient().setQueryDefaults(['customers'], { retry: false }))
+    failingPage = '2'
+    const wrapper = await open('/customers/list?market=All')
+    await vi.waitFor(() => expect(requests).toHaveLength(1))
+
+    // What the pager writes.
+    const table = wrapper.findComponent(DataTable as Component)
+    table.vm.$emit('update:query', { page: 2, pageSize: 20, market: 'All' })
+
+    // The spy logs a navigation when it starts, so wait for the route to settle too.
+    await vi.waitFor(() => {
+      expect(navigations).toHaveLength(2)
+      expect(currentQuery()).toEqual({ market: 'All' })
+    })
+    expect(navigations).toEqual([
+      { query: { market: 'All', page: '2' }, replace: false },
+      { query: { market: 'All' }, replace: true },
+    ])
   })
 })
 

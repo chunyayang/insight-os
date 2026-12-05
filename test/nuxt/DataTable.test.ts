@@ -42,6 +42,7 @@ const pagination: ApiListResponse<Row>['pagination'] = {
 async function mountTable(props: Record<string, unknown> = {}, role: Role = 'admin') {
   const query = ref<ListQuery>({ page: 1, pageSize: 20, ...((props.query as ListQuery) ?? {}) })
   const updates: ListQuery[] = []
+  const reverts: ListQuery[] = []
   // Props a test changes after mount, the way a query's result changes under the table.
   const live = reactive<Record<string, unknown>>({})
 
@@ -67,12 +68,16 @@ async function mountTable(props: Record<string, unknown> = {}, role: Role = 'adm
                 query.value = next
                 updates.push(next)
               },
+              onRevert: (back: ListQuery) => {
+                query.value = back
+                reverts.push(back)
+              },
             }),
         })
     },
   })
 
-  return { wrapper: await mountSuspended(harness), updates, query, live }
+  return { wrapper: await mountSuspended(harness), updates, reverts, query, live }
 }
 
 function buttonWithText(wrapper: Awaited<ReturnType<typeof mountTable>>['wrapper'], text: string) {
@@ -190,10 +195,12 @@ describe('DataTable', () => {
       return mounted
     }
 
-    it('goes back to the page that loaded and says which page failed, in a toast', async () => {
-      const { wrapper, updates } = await failAfter({ page: 2 })
+    it('asks to go back to the page that loaded and says which page failed, in a toast', async () => {
+      const { wrapper, updates, reverts } = await failAfter({ page: 2 })
 
-      expect(updates.at(-1)).toEqual(page1)
+      expect(reverts).toEqual([page1])
+      // A revert is not a choice: the parent writes it with `replace`, not as a new entry.
+      expect(updates).toHaveLength(0)
       expect(wrapper.find('.error-state').exists()).toBe(false)
       expect(useAppToast().toasts.value.at(-1)?.description).toBe(
         "Couldn't load page 2. The page you were on is still shown.",
@@ -201,18 +208,18 @@ describe('DataTable', () => {
     })
 
     it('goes back to the sort that loaded, with its own toast', async () => {
-      const { updates } = await failAfter({ sort: 'name', order: 'asc', page: 1 })
+      const { reverts } = await failAfter({ sort: 'name', order: 'asc', page: 1 })
 
-      expect(updates.at(-1)).toEqual(page1)
+      expect(reverts).toEqual([page1])
       expect(useAppToast().toasts.value.at(-1)?.description).toBe(
         "Couldn't change the sort order. The rows keep the order they had.",
       )
     })
 
     it('errors inline, without a toast, when a filter changed: the old rows would not match it', async () => {
-      const { wrapper, updates } = await failAfter({ q: 'mia', page: 1 })
+      const { wrapper, reverts } = await failAfter({ q: 'mia', page: 1 })
 
-      expect(updates).toHaveLength(0)
+      expect(reverts).toHaveLength(0)
       expect(wrapper.find('.error-state').exists()).toBe(true)
       expect(useAppToast().toasts.value).toHaveLength(0)
     })
@@ -231,7 +238,7 @@ describe('DataTable', () => {
 
     it('goes back to the last response that arrived, not the last query that was asked', async () => {
       useAppToast().clear()
-      const { query, updates, live } = await mountTable({ query: page1 })
+      const { query, reverts, live } = await mountTable({ query: page1 })
       const page2 = { ...page1, page: 2 }
 
       // The query moves a tick before its response, as it does under `keepPreviousData`.
@@ -246,7 +253,7 @@ describe('DataTable', () => {
       live.error = failure
       await nextTick()
 
-      expect(updates.at(-1)).toEqual(page2)
+      expect(reverts).toEqual([page2])
     })
 
     it('errors inline when the page in hand fails, with nothing to go back to', async () => {

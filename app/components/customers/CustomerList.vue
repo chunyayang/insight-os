@@ -54,15 +54,24 @@ const query = computed<ListQuery>({
       order: (sort && order) || undefined,
     }
   },
-  // DataTable sorts only columns with `enableSorting`, all of them sort fields, and the
-  // registry drops any other value. A page or sort change is a choice, so it pushes.
-  set: (next) =>
-    setFilters({
+  // A page or sort change is a choice, so it pushes.
+  set: (next) => setNavigation(next),
+})
+
+/**
+ * DataTable writes only page and sort. It sorts only columns with `enableSorting`, all of them
+ * sort fields, and the registry drops any other value.
+ */
+function setNavigation(next: ListQuery, options?: { replace?: boolean }) {
+  setFilters(
+    {
       page: next.page ?? 1,
       sort: (next.sort ?? '') as CustomerSortField | '',
       order: next.order ?? '',
-    }),
-})
+    },
+    options,
+  )
+}
 
 const search = ref(filters.value.q)
 
@@ -189,6 +198,7 @@ const csv = computed<CsvExport<Customer>>(() => ({
     :empty-description="t('customers.list.emptyDescription')"
     :csv="csv"
     @retry="refetch()"
+    @revert="setNavigation($event, { replace: true })"
   >
     <template #toolbar>
       <UInput
