@@ -35,8 +35,17 @@ const props = defineProps<{
   csv?: CsvExport<T>
 }>()
 
-const emit = defineEmits<{ retry: [] }>()
+const emit = defineEmits<{
+  retry: []
+  /**
+   * A failed page change or re-sort asks to go back to `query`. Write it with `replace`: the
+   * failed query is already in history as a choice, and the rows in hand are not a second one.
+   * Unhandled, the pager and sort stay on the request that failed.
+   */
+  revert: [query: ListQuery]
+}>()
 
+/** Written only for a choice: a page, a sort. Going back after a failure is `revert`. */
 const query = defineModel<ListQuery>('query', { required: true })
 
 const { t } = useI18n()
@@ -207,7 +216,7 @@ watch(
       page: fmt.number(failed.page ?? 1),
     })
     reverting.value = true
-    query.value = { ...back }
+    emit('revert', { ...back })
   },
 )
 

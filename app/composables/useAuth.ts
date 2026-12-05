@@ -19,6 +19,7 @@ export function useAuth() {
   const authStore = useAuthStore()
   const queryClient = useQueryClient()
   const route = useRoute()
+  const resetFilterMemory = useFilterMemoryReset()
 
   /**
    * A full page load empties the query cache, Pinia and every `useState` by construction, so
@@ -35,6 +36,8 @@ export function useAuth() {
   async function switchRole(next: Role) {
     if (!authStore.user || next === authStore.role) return
     authStore.switchRole(next)
+    // Page memory is the previous role's scope; the page on screen keeps its URL.
+    resetFilterMemory()
     // Reset, not remove: the page stays mounted, and its queries must refetch rather than
     // keep showing the previous role's data from entries no longer in the cache.
     const reset = queryClient.resetQueries({
