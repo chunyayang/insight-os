@@ -3,6 +3,7 @@ import type { TableColumn } from '@nuxt/ui'
 import type { Customer, CustomerSegment, CustomerStatus, ListQuery } from '~/types/api'
 import type { CsvExport } from '~/utils/csv'
 import { MARKETS, type MarketFilter } from '~/constants/markets'
+import { CUSTOMER_SEGMENTS, type CustomerSortField } from '~/constants/customers'
 
 /**
  * There is deliberately NO currency selector on this page. Every LTV renders in its own
@@ -11,9 +12,7 @@ import { MARKETS, type MarketFilter } from '~/constants/markets'
  */
 const { t } = useI18n()
 const fmt = useFormat()
-const filters = useFiltersStore()
 
-const SEGMENTS: CustomerSegment[] = ['vip', 'loyal', 'new', 'at-risk']
 const SEGMENT_KEY: Record<CustomerSegment, string> = {
   vip: 'vip',
   loyal: 'loyal',
@@ -27,44 +26,65 @@ const STATUS_COLOR: Record<CustomerStatus, 'success' | 'warning' | 'neutral'> = 
   churned: 'neutral',
 }
 
+const PAGE_SIZE = 20
+
 /* ─────────────────────────── Query state ─────────────────────────── */
 
-/**
- * The single `ListQuery` that goes on the wire. DataTable writes `page`, `sort` and `order`;
- * the filter controls below write the rest. Market comes from the global Pinia filter, so the
- * select here is a view onto the app-wide scope rather than a second source of truth.
- */
-const query = ref<ListQuery>({
-  page: 1,
-  pageSize: 20,
-  market: filters.market,
-  sort: 'lastActiveAt',
-  order: 'desc',
-})
+// Every filter, the page, and the sort live in the URL, declared on `/customers/list`.
+const { values: filters, set: setFilters } = useRouteFilters('/customers/list')
 
-const search = ref('')
-const segment = ref<CustomerSegment | 'all'>('all')
+type Filters = typeof filters.value
 
-/** Any filter change resets to page 1 (e.g., page 7 of a two-page result would render nothing). */
-function applyFilters() {
-  query.value = {
-    ...query.value,
-    q: search.value.trim() || undefined,
-    segment: segment.value === 'all' ? undefined : segment.value,
-    market: filters.market,
-    page: 1,
-  }
+/** A filter change restarts at page 1: page 7 of a two-page result would render nothing. */
+function applyFilters(patch: Partial<Filters>, options?: { replace?: boolean }) {
+  setFilters({ ...patch, page: 1 }, options)
 }
 
-// Debounced so a search term costs one request instead of one per keystroke.
+/** The `ListQuery` that goes on the wire, read off the URL. DataTable writes page and sort. */
+const query = computed<ListQuery>({
+  get: () => {
+    const { q, segment, market, sort, order, page } = filters.value
+    return {
+      page,
+      pageSize: PAGE_SIZE,
+      market,
+      q: q || undefined,
+      segment: segment === 'all' ? undefined : segment,
+      sort: sort || undefined,
+      order: (sort && order) || undefined,
+    }
+  },
+  // DataTable sorts only columns with `enableSorting`, all of them sort fields, and the
+  // registry drops any other value. A page or sort change is a choice, so it pushes.
+  set: (next) =>
+    setFilters({
+      page: next.page ?? 1,
+      sort: (next.sort ?? '') as CustomerSortField | '',
+      order: next.order ?? '',
+    }),
+})
+
+const search = ref(filters.value.q)
+
+// The URL can change under the box (back, a restore), so the box follows it, unless the two
+// differ only by the whitespace being typed.
+watch(
+  () => filters.value.q,
+  (q) => {
+    if (search.value.trim() !== q) search.value = q
+  },
+)
+
+// Debounced, and a refinement rather than a choice, so a search term costs one request and
+// no history entries.
 let searchTimer: ReturnType<typeof setTimeout> | undefined
-watch(search, () => {
+watch(search, (text) => {
   clearTimeout(searchTimer)
-  searchTimer = setTimeout(applyFilters, 300)
+  searchTimer = setTimeout(() => {
+    if (text.trim() !== filters.value.q) applyFilters({ q: text.trim() }, { replace: true })
+  }, 300)
 })
 onBeforeUnmount(() => clearTimeout(searchTimer))
-
-watch([segment, () => filters.market], applyFilters)
 
 const { data, isFetching, isError, error, refetch } = useCustomersList(query)
 
@@ -104,7 +124,10 @@ const columns = computed<TableColumn<Customer>[]>(() => [
 
 const segmentItems = computed(() => [
   { label: t('customers.filters.allSegments'), value: 'all' },
-  ...SEGMENTS.map((value) => ({ label: t(`customers.segments.${SEGMENT_KEY[value]}`), value })),
+  ...CUSTOMER_SEGMENTS.map((value) => ({
+    label: t(`customers.segments.${SEGMENT_KEY[value]}`),
+    value,
+  })),
 ])
 
 const marketItems = computed(() => [
@@ -177,17 +200,18 @@ const csv = computed<CsvExport<Customer>>(() => ({
         class="customers__search"
       />
       <USelect
-        v-model="segment"
+        :model-value="filters.segment"
         :items="segmentItems"
         size="sm"
         :aria-label="t('customers.filters.segment')"
+        @update:model-value="applyFilters({ segment: $event as CustomerSegment | 'all' })"
       />
       <USelect
         :model-value="filters.market"
         :items="marketItems"
         size="sm"
         :aria-label="t('customers.filters.market')"
-        @update:model-value="filters.setMarket($event as MarketFilter)"
+        @update:model-value="applyFilters({ market: $event as MarketFilter })"
       />
     </template>
 
