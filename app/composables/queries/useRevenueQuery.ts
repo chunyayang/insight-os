@@ -13,16 +13,17 @@ export const revenueKeys = {
  *
  * `range` and `market` are in the key because they are data-scope changes. Display
  * currency deliberately is not: every point already carries all four currencies.
+ * Both are required: the caller knows which market and range it scopes to, and this
+ * composable reads no ambient value.
  */
-export function useRevenueSeries(options?: {
-  market?: Ref<MarketFilter>
-  range?: Ref<RangeToken>
+export function useRevenueSeries({
+  market,
+  range,
+}: {
+  market: Readonly<Ref<MarketFilter>>
+  range: Readonly<Ref<RangeToken>>
 }) {
   const { $api } = useNuxtApp()
-  const filters = useFiltersStore()
-
-  const market = computed(() => options?.market?.value ?? filters.market)
-  const range = computed(() => options?.range?.value ?? filters.range)
 
   return useQuery({
     queryKey: computed(() => revenueKeys.series(market.value, range.value)),

@@ -18,7 +18,6 @@ import type { TrendSeries } from '~/components/charts/TrendLineChart.vue'
 const { t } = useI18n()
 const fmt = useFormat()
 const { presentationCurrency } = useOrgSettingsQuery()
-const filters = useFiltersStore()
 const { defaultMarket } = useUserSettingsQuery()
 
 // Tabs only at `All`. A change to the default drops the picked tab, so the chart lands on the
@@ -27,10 +26,13 @@ const hasTabs = computed(() => defaultMarket.value === 'All')
 const picked = ref<MarketFilter>()
 watch(defaultMarket, () => (picked.value = undefined))
 const market = computed(() => picked.value ?? defaultMarket.value)
-const { data, isPending, isError, error, refetch } = useRevenueSeries({ market })
+// Chart-local like the tabs, and fixed until the chart has a date picker: `/` takes no
+// `?range=` (spec §4.2).
+const range = ref<RangeToken>('30d')
+const { data, isPending, isError, error, refetch } = useRevenueSeries({ market, range })
 
-// The query scopes itself to the global range, so the title names that range rather
-// than assuming 30 days. Keyed by RangeToken so a new token can't ship without a label.
+// The title names the range from its token rather than assuming 30 days. Keyed by
+// RangeToken so a new token can't ship without a label.
 const PERIOD_KEY: Record<RangeToken, string> = {
   '7d': 'dashboard.revenueTrend.period.last7Days',
   '30d': 'dashboard.revenueTrend.period.last30Days',
@@ -38,7 +40,7 @@ const PERIOD_KEY: Record<RangeToken, string> = {
   mtd: 'dashboard.revenueTrend.period.monthToDate',
   ytd: 'dashboard.revenueTrend.period.yearToDate',
 }
-const period = computed(() => t(PERIOD_KEY[filters.range]))
+const period = computed(() => t(PERIOD_KEY[range.value]))
 
 // The server buckets every series by UTC day, so the title names the zone the dates are in
 // rather than letting them read as local (`/product-spec` → `timezone-utc-buckets-for-mvp.md`).

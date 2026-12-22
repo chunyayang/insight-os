@@ -3,7 +3,7 @@ import { defineComponent, h } from 'vue'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { useQueryClient } from '@tanstack/vue-query'
 import { dashboardKeys, useDashboardSummary } from '../../app/composables/queries/useDashboardQuery'
-import { useFiltersStore } from '../../app/stores/filters'
+import { useRouteFilters } from '../../app/composables/useRouteFilters'
 import type { MarketFilter } from '../../app/constants/markets'
 import type { ApiResponse, CurrencyCode, DashboardSummary } from '../../app/types/api'
 import { withNuxtContext } from './support/context'
@@ -21,6 +21,15 @@ registerEndpoint('/api/dashboard/summary', (event: { path: string }) => {
 const Probe = defineComponent({
   setup() {
     useDashboardSummary()
+    return () => h('div')
+  },
+})
+
+let customerFilters: ReturnType<typeof useRouteFilters<'/customers/list'>>
+const WithCustomerFilters = defineComponent({
+  setup() {
+    useDashboardSummary()
+    customerFilters = useRouteFilters('/customers/list')
     return () => h('div')
   },
 })
@@ -59,13 +68,16 @@ describe('useDashboardSummary', () => {
   })
 
   it('ignores a market picked on Customers', async () => {
-    await mountProbe('All')
+    seedUserSettings({ defaultMarket: 'All' })
+    seedOrgSettings({ presentationCurrency: 'USD' })
+    const wrapper = await mountSuspended(WithCustomerFilters, { route: '/customers/list' })
+    unmount = () => wrapper.unmount()
     await vi.waitFor(() => expect(summaryMarkets).toEqual(['All']))
 
-    const before = summaryMarkets.length
-    useFiltersStore().setMarket('TW')
+    await customerFilters.set({ market: 'TW' })
+    expect(useRouter().currentRoute.value.query.market).toBe('TW')
     await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(summaryMarkets).toHaveLength(before)
+    expect(summaryMarkets).toEqual(['All'])
   })
 
   it('takes no market from the URL', async () => {
