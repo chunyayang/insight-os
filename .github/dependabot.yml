@@ -25,6 +25,10 @@ updates:
       # which the lint/typecheck gate depends on. See TODO.md "Decisions & deviations".
       - dependency-name: 'typescript'
         update-types: ['version-update:semver-major']
+      # h3 must match the major Nitro uses, or tests hand h3 2 helpers an h3 1 event.
+      # Nuxt 4 is on h3 1.x; remove this with the Nuxt 5 upgrade (#188).
+      - dependency-name: 'h3'
+        update-types: ['version-update:semver-major']
 
   # Enable version updates for GitHub Actions
   - package-ecosystem: 'github-actions'
